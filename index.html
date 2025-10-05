@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="ne">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mausam Nepal</title>
+    <meta name="theme-color" content="#0e1116" />
+    <style>
+      :root {
+        --bg: #0e1116;
+        --card: #161b22;
+        --text: #e6edf3;
+        --muted: #94a3b8;
+        --accent: #4f8cff;
+        --border: #1f2631;
+        --badge: #22c55e;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Noto Sans Devanagari", "Apple Color Emoji", "Segoe UI Emoji";
+        background: var(--bg);
+        color: var(--text);
+      }
+      .container { width: 100%; max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+      .topbar {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 20px 16px;
+      }
+      .app-title { margin: 0; font-size: 22px; letter-spacing: 0.5px; }
+      .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+      .btn {
+        background: var(--card); border: 1px solid var(--border); color: var(--text);
+        padding: 8px 12px; border-radius: 10px; cursor: pointer;
+      }
+      .btn:hover { border-color: var(--accent); }
+
+      .search-wrap { margin-bottom: 10px; }
+      .search { position: relative; }
+      #searchInput {
+        width: 100%; padding: 12px 14px; border-radius: 12px;
+        border: 1px solid var(--border); background: var(--card); color: var(--text); outline: none;
+      }
+      #searchInput:focus { border-color: var(--accent); }
+      .suggestions {
+        position: absolute; top: calc(100% + 6px); left: 0; right: 0;
+        list-style: none; margin: 0; padding: 6px; background: var(--card);
+        border: 1px solid var(--border); border-radius: 12px; display: none; z-index: 10;
+      }
+      .suggestions.show { display: block; }
+      .suggestions li { padding: 10px 10px; border-radius: 8px; cursor: pointer; }
+      .suggestions li:hover { background: rgba(79, 140, 255, 0.1); }
+
+      .quick { margin-top: 10px; }
+      .quick-title { margin: 8px 0 6px; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+        padding: 6px 10px; border-radius: 999px; cursor: pointer; color: var(--text);
+      }
+      .chip:hover { border-color: var(--accent); }
+
+      .card {
+        background: var(--card); border: 1px solid var(--border);
+        border-radius: 14px; padding: 16px; margin: 14px 0;
+      }
+
+      .current-header {
+        display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      }
+      .title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .badge {
+        background: rgba(34,197,94,0.15); color: #86efac;
+        border: 1px solid rgba(34,197,94,0.25); padding: 2px 8px; border-radius: 999px; font-size: 12px;
+      }
+      .hide { display: none; }
+
+      .current-main {
+        margin-top: 10px; display: grid; grid-template-columns: 1fr; gap: 14px;
+      }
+      .current-left { display: flex; align-items: center; gap: 14px; }
+      .icon { font-size: 44px; }
+      .temp { font-size: 40px; font-weight: 700; }
+      .current-stats {
+        list-style: none; padding: 0; margin: 0;
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+      }
+      .current-stats li {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        background: rgba(255,255,255,0.02); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+      }
+
+      .hourly-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+      .hourly-list { list-style: none; padding: 0; margin: 8px 0 0; }
+      .hourly-list li {
+        display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px;
+        align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border);
+      }
+      .hourly-list li:last-child { border-bottom: none; }
+      .h-time { color: var(--muted); }
+      .h-chance.high { color: #4f8cff; font-weight: 700; }
+      .hourly-summary { margin-bottom: 6px; }
+
+      .forecast-grid {
+        display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); margin-top: 10px;
+      }
+      .day {
+        padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: rgba(255,255,255,0.02);
+      }
+      .day-title { display: flex; align-items: center; justify-content: space-between; font-weight: 600; }
+      .day .big { font-size: 28px; margin: 6px 0; }
+      .row { display: flex; align-items: center; justify-content: space-between; }
+      .muted { color: var(--muted); }
+      .footer { padding: 20px 16px 50px; text-align: center; }
+
+      @media (min-width: 800px) {
+        .current-main { grid-template-columns: 1.2fr 1fr; align-items: center; }
+        .icon { font-size: 54px; }
+        .temp { font-size: 48px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar container">
+      <h1 id="appTitle" class="app-title">मौसम नेपाल</h1>
+      <div class="controls">
+        <button id="useLocation" class="btn">📍 मेरो स्थान</button>
+        <button id="unitToggle" class="btn" aria-label="Toggle units">°C</button>
+        <button id="langToggle" class="btn" aria-label="Toggle language">ने</button>
+      </div>
+    </header>
+
+    <section class="container search-wrap">
+      <div class="search">
+        <input id="searchInput" type="search" placeholder="सहर खोज्नुहोस् (जस्तै, काठमाडौँ, पोखरा)" autocomplete="off" aria-label="Search city" />
+        <ul id="suggestions" class="suggestions" role="listbox" aria-label="Search results"></ul>
+      </div>
+      <div class="quick" aria-label="Quick picks">
+        <div class="quick-title muted" id="quickTitle">छिटो छनोट</div>
+        <div id="quickChips" class="chips"></div>
+      </div>
+    </section>
+
+    <main class="container">
+      <section id="current" class="card current">
+        <div class="current-header">
+          <div class="title-wrap">
+            <h2 id="locationTitle">—</h2>
+            <span id="monsoonBadge" class="badge hide">मनसुन</span>
+          </div>
+          <div id="updatedAt" class="muted">अद्यावधिक —</div>
+        </div>
+        <div class="current-main">
+          <div class="current-left">
+            <div id="currentIcon" class="icon">⛅</div>
+            <div class="temps">
+              <div id="currentTemp" class="temp">—</div>
+              <div id="currentDesc" class="desc muted">—</div>
+            </div>
+          </div>
+          <ul class="current-stats" id="statsList">
+            <li><span id="lblFeels">अनुभूति</span><strong id="feelsLike">—</strong></li>
+            <li><span id="lblHumidity">आर्द्रता</span><strong id="humidity">—</strong></li>
+            <li><span id="lblWind">हावा</span><strong id="wind">—</strong></li>
+            <li><span id="lblSunrise">सूर्योदय</span><strong id="sunrise">—</strong></li>
+            <li><span id="lblSunset">सूर्यास्त</span><strong id="sunset">—</strong></li>
+            <li><span id="lblElevation">उचाइ</span><strong id="elevation">—</strong></li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="hourly" class="card">
+        <div class="hourly-header">
+          <h3 id="hourlyTitle">घण्टे विवरण</h3>
+          <div class="muted" id="hourlyRange">अर्काे २४ घण्टा</div>
+        </div>
+        <div id="hourlySummary" class="hourly-summary muted"></div>
+        <ul id="hourlyList" class="hourly-list"></ul>
+      </section>
+
+      <section id="forecast" class="card">
+        <h3 id="forecastTitle">७-दिने पूर्वानुमान</h3>
+        <div id="forecastGrid" class="forecast-grid"></div>
+      </section>
+    </main>
+
+    <footer class="container footer muted" id="footerNote">
+      Open‑Meteo द्वारा डेटा · HTML/CSS/JS
+    </footer>
+
+    <script>
+      // Mausam Nepal - All-in-one (text hourly results, rain chance %)
+      const WEATHER_URL = "https://api.open-meteo.com/v1/forecast";
+      const GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search";
+      const REVERSE_URL = "https://geocoding-api.open-meteo.com/v1/reverse";
+      const NEPAL_TZ = "Asia/Kathmandu";
+
+      const els = {
+        appTitle: document.getElementById("appTitle"),
+        locationTitle: document.getElementById("locationTitle"),
+        updatedAt: document.getElementById("updatedAt"),
+        currentIcon: document.getElementById("currentIcon"),
+        currentTemp: document.getElementById("currentTemp"),
+        currentDesc: document.getElementById("currentDesc"),
+        feelsLike: document.getElementById("feelsLike"),
+        humidity: document.getElementById("humidity"),
+        wind: document.getElementById("wind"),
+        sunrise: document.getElementById("sunrise"),
+        sunset: document.getElementById("sunset"),
+        elevation: document.getElementById("elevation"),
+        lblFeels: document.getElementById("lblFeels"),
+        lblHumidity: document.getElementById("lblHumidity"),
+        lblWind: document.getElementById("lblWind"),
+        lblSunrise: document.getElementById("lblSunrise"),
+        lblSunset: document.getElementById("lblSunset"),
+        lblElevation: document.getElementById("lblElevation"),
+        forecastTitle: document.getElementById("forecastTitle"),
+        forecastGrid: document.getElementById("forecastGrid"),
+        useLocation: document.getElementById("useLocation"),
+        unitToggle: document.getElementById("unitToggle"),
+        langToggle: document.getElementById("langToggle"),
+        searchInput: document.getElementById("searchInput"),
+        suggestions: document.getElementById("suggestions"),
+        quickTitle: document.getElementById("quickTitle"),
+        quickChips: document.getElementById("quickChips"),
+        footerNote: document.getElementById("footerNote"),
+        monsoonBadge: document.getElementById("monsoonBadge"),
+        hourlyTitle: document.getElementById("hourlyTitle"),
+        hourlyRange: document.getElementById("hourlyRange"),
+        hourlySummary: document.getElementById("hourlySummary"),
+        hourlyList: document.getElementById("hourlyList"),
+      };
+
+      const state = {
+        unit: localStorage.getItem("unit") || "metric", // 'metric' or 'imperial'
+        location: JSON.parse(localStorage.getItem("location") || "null"), // {name, lat, lon}
+        timer: null,
+        refreshMs: 10 * 60 * 1000,
+        locale: localStorage.getItem("locale") || "ne", // 'ne' or 'en'
+      };
+
+      const STR = {
+        ne: {
+          appTitle: "मौसम नेपाल",
+          useLocation: "📍 मेरो स्थान",
+          unitC: "°C",
+          unitF: "°F",
+          searchPlaceholder: "सहर खोज्नुहोस् (जस्तै, काठमाडौँ, पोखरा)",
+          updated: "अद्यावधिक",
+          feelsLike: "अनुभूति",
+          humidity: "आर्द्रता",
+          wind: "हावा",
+          sunrise: "सूर्योदय",
+          sunset: "सूर्यास्त",
+          elevation: "उचाइ",
+          forecastTitle: "७-दिने पूर्वानुमान",
+          quick: "छिटो छनोट",
+          footer: "Open‑Meteo द्वारा डेटा · HTML/CSS/JS",
+          monsoon: "मनसुन",
+          hourlyTitle: "घण्टे विवरण",
+          next24h: "अर्काे २४ घण्टा",
+          temp: "तापक्रम",
+          rain: "वर्षा (मिमी)",
+          rainChance: "वर्षा सम्भावना",
+          peak: "उच्चतम सम्भावना",
+          lowChance: "अर्काे २४ घण्टामा वर्षाको खास सम्भावना छैन",
+          units: { kmh: "किमि/घं", mph: "माइल/घं", mm: "मिमी", m: "मि" },
+        },
+        en: {
+          appTitle: "Mausam Nepal",
+          useLocation: "📍 Use my location",
+          unitC: "°C",
+          unitF: "°F",
+          searchPlaceholder: "Search city in Nepal (e.g., Kathmandu, Pokhara)",
+          updated: "Updated",
+          feelsLike: "Feels like",
+          humidity: "Humidity",
+          wind: "Wind",
+          sunrise: "Sunrise",
+          sunset: "Sunset",
+          elevation: "Elevation",
+          forecastTitle: "7-day forecast",
+          quick: "Quick picks",
+          footer: "Data by Open‑Meteo · HTML/CSS/JS",
+          monsoon: "Monsoon",
+          hourlyTitle: "Hourly details",
+          next24h: "Next 24 hours",
+          temp: "Temperature",
+          rain: "Rain (mm)",
+          rainChance: "Rain chance",
+          peak: "Peak chance",
+          lowChance: "Low chance of rain in the next 24 hours",
+          units: { kmh: "km/h", mph: "mph", mm: "mm", m: "m" },
+        },
+      };
+
+      const WMO_LABELS = {
+        en: {
+          0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast",
+          45: "Fog", 48: "Rime fog",
+          51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle",
+          56: "Freezing drizzle", 57: "Heavy freezing drizzle",
+          61: "Light rain", 63: "Rain", 65: "Heavy rain",
+          66: "Freezing rain", 67: "Heavy freezing rain",
+          71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains",
+          80: "Rain showers", 81: "Heavy rain showers", 82: "Violent rain showers",
+          85: "Snow showers", 86: "Heavy snow showers",
+          95: "Thunderstorm", 96: "Thunderstorm with hail", 99: "Severe thunderstorm with hail",
+        },
+        ne: {
+          0: "खुला आकाश", 1: "अधिकांश खुला", 2: "आंशिक बदली", 3: "पूर्ण बदली",
+          45: "कुहिरो", 48: "राइम कुहिरो",
+          51: "हल्का फुहार", 53: "फुहार", 55: "तीव्र फुहार",
+          56: "जम्ने फुहार", 57: "तीव्र जम्ने फुहार",
+          61: "हल्का वर्षा", 63: "वर्षा", 65: "तीव्र वर्षा",
+          66: "जम्ने वर्षा", 67: "तीव्र जम्ने वर्षा",
+          71: "हल्का हिमपात", 73: "हिमपात", 75: "तीव्र हिमपात", 77: "हिम कण",
+          80: "वर्षा छिटपुट", 81: "तीव्र वर्षा छिटपुट", 82: "भयङ्कर वर्षा",
+          85: "हिमपात छिटपुट", 86: "तीव्र हिमपात छिटपुट",
+          95: "मेघगर्जन", 96: "असिना सहित आँधी", 99: "कडा आँधी असिनासहित",
+        },
+      };
+
+      function wmoToIcon(code, isDay = 1) {
+        const sun = "☀️", moon = "🌙", cloud = "☁️", part = isDay ? "🌤️" : "☁️", fog = "🌫️";
+        const rain = "🌧️", shower = "🌦️", snow = "❄️", thunder = "⛈️";
+        const map = {
+          0: [isDay ? sun : moon],
+          1: [part], 2: [part], 3: [cloud],
+          45: [fog], 48: [fog],
+          51: [shower], 53: [shower], 55: [shower],
+          56: [rain], 57: [rain],
+          61: [rain], 63: [rain], 65: [rain],
+          66: [rain], 67: [rain],
+          71: [snow], 73: [snow], 75: [snow],
+          77: [snow],
+          80: [shower], 81: [shower], 82: [shower],
+          85: [snow], 86: [snow],
+          95: [thunder], 96: [thunder], 99: [thunder],
+        };
+        return map[code]?.[0] || cloud;
+      }
+
+      const QUICK_CITIES = [
+        { ne: "काठमाडौँ", en: "Kathmandu", lat: 27.7172, lon: 85.3240 },
+        { ne: "पोखरा", en: "Pokhara", lat: 28.2096, lon: 83.9856 },
+        { ne: "विराटनगर", en: "Biratnagar", lat: 26.4525, lon: 87.2718 },
+        { ne: "नेपालगञ्ज", en: "Nepalgunj", lat: 28.0500, lon: 81.6167 },
+        { ne: "बुटवल", en: "Butwal", lat: 27.7000, lon: 83.4500 },
+        { ne: "भरतपुर", en: "Bharatpur", lat: 27.6790, lon: 84.4350 },
+        { ne: "जनकपुर", en: "Janakpur", lat: 26.7286, lon: 85.9246 },
+      ];
+
+      function t(key) { return STR[state.locale][key]; }
+      function unitLabel(kind) { return STR[state.locale].units[kind]; }
+      function wmoLabel(code) { return (WMO_LABELS[state.locale] || WMO_LABELS.en)[code] || ""; }
+
+      function nepaliDigits(str) { return String(str).replace(/\d/g, (d) => "०१२३४५६७८९"[d]); }
+      function i18nNum(value) { const s = String(value); return state.locale === "ne" ? nepaliDigits(s) : s; }
+
+      function toF(c) { return (c * 9) / 5 + 32; }
+      function toMph(kmh) { return kmh / 1.60934; }
+
+      function fmtTemp(c) {
+        if (c == null || Number.isNaN(c)) return "—";
+        const v = state.unit === "imperial" ? Math.round(toF(c)) + "°F" : Math.round(c) + "°C";
+        return i18nNum(v);
+      }
+      function fmtWind(kmh) {
+        if (kmh == null || Number.isNaN(kmh)) return "—";
+        if (state.unit === "imperial") return i18nNum(Math.round(toMph(kmh))) + " " + unitLabel("mph");
+        return i18nNum(Math.round(kmh)) + " " + unitLabel("kmh");
+      }
+      function fmtPercent(v) {
+        if (v == null || Number.isNaN(v)) return "—";
+        return i18nNum(Math.round(v)) + "%";
+      }
+      function fmtMM(v) {
+        if (v == null || Number.isNaN(v)) return "—";
+        return i18nNum(Math.round(v)) + " " + unitLabel("mm");
+      }
+      function fmtMeters(v) {
+        if (v == null || Number.isNaN(v)) return "—";
+        return i18nNum(Math.round(v)) + " " + unitLabel("m");
+      }
+
+      function dayName(iso) {
+        const d = new Date(iso);
+        const loc = state.locale === "ne" ? "ne-NP" : undefined;
+        return d.toLocaleDateString(loc, { weekday: "short", timeZone: NEPAL_TZ });
+      }
+      function dateMD(iso) {
+        const d = new Date(iso);
+        const loc = state.locale === "ne" ? "ne-NP" : undefined;
+        const txt = d.toLocaleDateString(loc, { month: "short", day: "numeric", timeZone: NEPAL_TZ });
+        return state.locale === "ne" ? nepaliDigits(txt) : txt;
+      }
+      function timePretty(iso) {
+        const d = new Date(iso);
+        const loc = state.locale === "ne" ? "ne-NP" : undefined;
+        const txt = d.toLocaleString(loc, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: NEPAL_TZ });
+        return state.locale === "ne" ? nepaliDigits(txt) : txt;
+      }
+
+      function findNearestIndex(times, targetIso) {
+        let idx = times.indexOf(targetIso);
+        if (idx !== -1) return idx;
+        const t = new Date(targetIso).getTime();
+        let best = 0, bestDiff = Infinity;
+        times.forEach((iso, i) => {
+          const diff = Math.abs(new Date(iso).getTime() - t);
+          if (diff < bestDiff) { bestDiff = diff; best = i; }
+        });
+        return best;
+      }
+
+      async function fetchWeather(lat, lon) {
+        const params = new URLSearchParams({
+          latitude: lat.toFixed(4),
+          longitude: lon.toFixed(4),
+          timezone: NEPAL_TZ,
+          current_weather: "true",
+          hourly: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,precipitation_probability,weather_code",
+          daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset",
+          windspeed_unit: "kmh",
+        });
+        const res = await fetch(`${WEATHER_URL}?${params.toString()}`);
+        if (!res.ok) throw new Error(`Weather error: ${res.status}`);
+        return res.json();
+      }
+
+      async function reverseGeocode(lat, lon) {
+        try {
+          const lang = state.locale === "ne" ? "ne" : "en";
+          const res = await fetch(`${REVERSE_URL}?latitude=${lat}&longitude=${lon}&language=${lang}`);
+          if (!res.ok) throw new Error();
+          const data = await res.json();
+          const r = data?.results?.[0];
+          if (!r) return `Lat ${lat.toFixed(2)}, Lon ${lon.toFixed(2)}`;
+          const parts = [r.name, r.admin1, r.country_code].filter(Boolean);
+          return parts.join(", ");
+        } catch {
+          return `Lat ${lat.toFixed(2)}, Lon ${lon.toFixed(2)}`;
+        }
+      }
+
+      function renderCurrent(placeName, data) {
+        const cw = data.current_weather;
+        const h = data.hourly;
+        const d = data.daily;
+        const idx = findNearestIndex(h.time, cw.time);
+
+        const humidity = h.relative_humidity_2m?.[idx];
+        const feels = h.apparent_temperature?.[idx];
+        const emoji = wmoToIcon(cw.weathercode, cw.is_day);
+        const desc = wmoLabel(cw.weathercode);
+
+        els.locationTitle.textContent = placeName || "—";
+        els.updatedAt.textContent = `${t("updated")} ${timePretty(cw.time)}`;
+        els.currentIcon.textContent = emoji;
+        els.currentTemp.textContent = fmtTemp(cw.temperature);
+        els.currentDesc.textContent = desc;
+        els.feelsLike.textContent = fmtTemp(feels);
+        els.humidity.textContent = fmtPercent(humidity);
+        els.wind.textContent = fmtWind(cw.windspeed);
+
+        els.sunrise.textContent = d.sunrise?.length ? timePretty(d.sunrise[0]) : "—";
+        els.sunset.textContent = d.sunset?.length ? timePretty(d.sunset[0]) : "—";
+        els.elevation.textContent = fmtMeters(data.elevation);
+
+        // Monsoon badge (June–Sept)
+        const m = new Date(cw.time).getMonth() + 1;
+        const monsoon = m >= 6 && m <= 9;
+        els.monsoonBadge.textContent = t("monsoon");
+        els.monsoonBadge.classList.toggle("hide", !monsoon);
+      }
+
+      function renderForecast(data) {
+        const d = data.daily;
+        els.forecastGrid.innerHTML = "";
+        for (let i = 0; i < d.time.length; i++) {
+          const date = d.time[i];
+          const emoji = wmoToIcon(d.weather_code[i], 1);
+          const desc = wmoLabel(d.weather_code[i]);
+          const max = d.temperature_2m_max[i];
+          const min = d.temperature_2m_min[i];
+          const pop = d.precipitation_probability_max?.[i];
+          const rain = d.precipitation_sum?.[i];
+
+          const card = document.createElement("div");
+          card.className = "day";
+          card.innerHTML = `
+            <div class="day-title">
+              <span>${dayName(date)}</span>
+              <span class="muted">${dateMD(date)}</span>
+            </div>
+            <div class="big" title="${desc}">${emoji}</div>
+            <div class="row">
+              <span>${fmtTemp(max)} / ${fmtTemp(min)}</span>
+              <span class="muted">${pop != null ? fmtPercent(pop) : "—"}</span>
+            </div>
+            <div class="row">
+              <span class="muted">${state.locale === "ne" ? "वर्षा" : "Rain"}</span>
+              <span>${rain != null ? fmtMM(rain) : "—"}</span>
+            </div>
+          `;
+          els.forecastGrid.appendChild(card);
+        }
+      }
+
+      function buildHourlySlice(data, hours = 24) {
+        const h = data.hourly;
+        const cw = data.current_weather;
+        const startIdx = findNearestIndex(h.time, cw.time);
+        const endIdx = Math.min(startIdx + hours, h.time.length);
+        const timesIso = h.time.slice(startIdx, endIdx);
+        const tempsC = h.temperature_2m.slice(startIdx, endIdx);
+        const precip = h.precipitation.slice(startIdx, endIdx);
+        const pop = (h.precipitation_probability || []).slice(startIdx, endIdx);
+        const labels = timesIso.map((iso) => {
+          const d = new Date(iso);
+          const loc = state.locale === "ne" ? "ne-NP" : undefined;
+          const txt = d.toLocaleString(loc, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: NEPAL_TZ });
+          return state.locale === "ne" ? nepaliDigits(txt) : txt;
+        });
+        return { labels, timesIso, tempsC, precip, pop };
+      }
+
+      function renderHourly(data) {
+        const { labels, tempsC, precip, pop } = buildHourlySlice(data, 24);
+        els.hourlyList.innerHTML = "";
+
+        // Summary (peak rain chance)
+        let maxPop = -1, maxIdx = -1;
+        pop.forEach((v, i) => { const val = v ?? 0; if (val > maxPop) { maxPop = val; maxIdx = i; } });
+        if (maxPop <= 20 || maxIdx === -1) {
+          els.hourlySummary.textContent = t("lowChance");
+        } else {
+          const timeLabel = labels[maxIdx];
+          const txt = state.locale === "ne"
+            ? `${t("peak")}: ${i18nNum(Math.round(maxPop))}% @ ${timeLabel}`
+            : `${t("peak")}: ${i18nNum(Math.round(maxPop))}% at ${timeLabel}`;
+          els.hourlySummary.textContent = txt;
+        }
+
+        // List items
+        for (let i = 0; i < labels.length; i++) {
+          const li = document.createElement("li");
+          const tempTxt = fmtTemp(tempsC[i]);
+          const popTxt = fmtPercent(pop[i] ?? 0);
+          const rainTxt = fmtMM(precip[i] ?? 0);
+          const high = (pop[i] ?? 0) >= 50;
+          li.innerHTML = `
+            <span class="h-time">${labels[i]}</span>
+            <span class="h-temp">${tempTxt}</span>
+            <span class="h-chance ${high ? "high" : ""}">${popTxt}</span>
+            <span class="h-rain">${rainTxt}</span>
+          `;
+          els.hourlyList.appendChild(li);
+        }
+      }
+
+      async function loadWeather(loc) {
+        const { lat, lon, name } = loc;
+        try {
+          document.body.style.cursor = "progress";
+          const placeName = name || (await reverseGeocode(lat, lon));
+          const data = await fetchWeather(lat, lon);
+          renderCurrent(placeName, data);
+          renderForecast(data);
+          renderHourly(data);
+          state.location = { lat, lon, name: placeName };
+          localStorage.setItem("location", JSON.stringify(state.location));
+          scheduleRefresh();
+          const tempNum = Math.round(data.current_weather.temperature);
+          document.title = `${i18nNum(tempNum)}° — ${placeName}`;
+        } catch (e) {
+          console.error(e);
+          els.locationTitle.textContent = state.locale === "ne" ? "मौसम लोड हुन सकेन" : "Could not load weather";
+          els.currentDesc.textContent = state.locale === "ne" ? "कृपया फेरि प्रयास गर्नुहोस्" : "Please try again";
+        } finally {
+          document.body.style.cursor = "default";
+        }
+      }
+
+      function scheduleRefresh() {
+        if (state.timer) clearInterval(state.timer);
+        state.timer = setInterval(() => {
+          if (state.location) loadWeather(state.location);
+        }, state.refreshMs);
+      }
+
+      function insideNepal(lat, lon) {
+        return lat >= 26.347 && lat <= 30.447 && lon >= 80.058 && lon <= 88.201;
+      }
+
+      async function useMyLocation() {
+        if (!("geolocation" in navigator)) {
+          alert(state.locale === "ne" ? "यो ब्राउजरले स्थान समर्थन गर्दैन।" : "Geolocation not supported.");
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const { latitude, longitude } = pos.coords;
+            if (!insideNepal(latitude, longitude)) {
+              const msg = state.locale === "ne"
+                ? "तपाईं नेपाल बाहिर हुनुहुन्छ। काठमाडौँको मौसम हेर्नुहुन्छ?"
+                : "You seem outside Nepal. View Kathmandu weather instead?";
+              if (confirm(msg)) {
+                loadWeather({ lat: 27.7172, lon: 85.3240, name: state.locale === "ne" ? "काठमाडौँ" : "Kathmandu" });
+              } else {
+                loadWeather({ lat: latitude, lon: longitude, name: state.locale === "ne" ? "तपाईंको स्थान" : "Your location" });
+              }
+            } else {
+              loadWeather({ lat: latitude, lon: longitude, name: state.locale === "ne" ? "तपाईंको स्थान" : "Your location" });
+            }
+          },
+          (err) => {
+            console.warn(err);
+            const msg = state.locale === "ne"
+              ? "स्थान अनुमति चाहिन्छ। कृपया अनुमति दिनुहोस् वा सहर खोज्नुहोस्।"
+              : "Allow location access or search a city.";
+            alert(msg);
+          },
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
+        );
+      }
+
+      // Search with Nepal-only suggestions
+      let searchDebounce;
+      els.searchInput.addEventListener("input", (e) => {
+        const q = e.target.value.trim();
+        clearTimeout(searchDebounce);
+        if (!q) {
+          els.suggestions.classList.remove("show");
+          els.suggestions.innerHTML = "";
+          return;
+        }
+        searchDebounce = setTimeout(() => lookupCity(q), 250);
+      });
+      els.searchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          const q = e.currentTarget.value.trim();
+          if (q) lookupCity(q);
+        }
+      });
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".search")) {
+          els.suggestions.classList.remove("show");
+        }
+      });
+
+      async function lookupCity(query) {
+        try {
+          const lang = state.locale === "ne" ? "ne" : "en";
+          const res = await fetch(`${GEOCODE_URL}?name=${encodeURIComponent(query)}&count=8&language=${lang}&format=json&country=NP`);
+          if (!res.ok) throw new Error();
+          const data = await res.json();
+          const list = (data.results || []).filter(Boolean);
+          renderSuggestions(list);
+        } catch {
+          els.suggestions.classList.remove("show");
+        }
+      }
+
+      function renderSuggestions(results) {
+        els.suggestions.innerHTML = "";
+        if (!results.length) {
+          els.suggestions.classList.remove("show");
+          return;
+        }
+        results.forEach((r, i) => {
+          const label = [r.name, r.admin1, r.country].filter(Boolean).join(", ");
+          const li = document.createElement("li");
+          li.textContent = label;
+          li.id = `opt-${i}`;
+          li.role = "option";
+          li.addEventListener("click", () => {
+            els.searchInput.value = label;
+            els.suggestions.classList.remove("show");
+            loadWeather({ lat: r.latitude, lon: r.longitude, name: label });
+          });
+          els.suggestions.appendChild(li);
+        });
+        els.suggestions.classList.add("show");
+      }
+
+      // Quick chips
+      function renderQuickChips() {
+        els.quickChips.innerHTML = "";
+        QUICK_CITIES.forEach((c) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "chip";
+          btn.textContent = state.locale === "ne" ? c.ne : c.en;
+          btn.addEventListener("click", () => loadWeather({ lat: c.lat, lon: c.lon, name: btn.textContent }));
+          els.quickChips.appendChild(btn);
+        });
+      }
+
+      // Unit toggle
+      els.unitToggle.addEventListener("click", () => {
+        state.unit = state.unit === "metric" ? "imperial" : "metric";
+        localStorage.setItem("unit", state.unit);
+        els.unitToggle.textContent = state.unit === "metric" ? t("unitC") : t("unitF");
+        if (state.location) loadWeather(state.location);
+      });
+
+      // Language toggle
+      els.langToggle.addEventListener("click", () => {
+        state.locale = state.locale === "ne" ? "en" : "ne";
+        localStorage.setItem("locale", state.locale);
+        applyLocale();
+        if (state.location) loadWeather(state.location);
+      });
+
+      els.useLocation.addEventListener("click", useMyLocation);
+
+      function applyLocale() {
+        document.documentElement.lang = state.locale === "ne" ? "ne" : "en";
+        els.appTitle.textContent = t("appTitle");
+        els.useLocation.textContent = t("useLocation");
+        els.unitToggle.textContent = state.unit === "metric" ? t("unitC") : t("unitF");
+        els.langToggle.textContent = state.locale === "ne" ? "ने" : "EN";
+        els.searchInput.placeholder = t("searchPlaceholder");
+        els.lblFeels.textContent = t("feelsLike");
+        els.lblHumidity.textContent = t("humidity");
+        els.lblWind.textContent = t("wind");
+        els.lblSunrise.textContent = t("sunrise");
+        els.lblSunset.textContent = t("sunset");
+        els.lblElevation.textContent = t("elevation");
+        els.forecastTitle.textContent = t("forecastTitle");
+        els.quickTitle.textContent = t("quick");
+        els.footerNote.textContent = t("footer");
+        els.monsoonBadge.textContent = t("monsoon");
+        els.hourlyTitle.textContent = t("hourlyTitle");
+        els.hourlyRange.textContent = t("next24h");
+      }
+
+      // Boot
+      (function init() {
+        applyLocale();
+        renderQuickChips();
+        if (state.location) {
+          loadWeather(state.location);
+        } else {
+          loadWeather({
+            lat: 27.7172,
+            lon: 85.3240,
+            name: state.locale === "ne" ? "काठमाडौँ" : "Kathmandu",
+          });
+          try { useMyLocation(); } catch {}
+        }
+      })();
+    </script>
+  </body>
+</html>
